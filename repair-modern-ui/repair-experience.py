@@ -31,6 +31,7 @@ def make_changes():
     app='import {AuditNotice} from "./chunks/poup-audit-ui.js";\n'+app
     rules=fetch(prefix+"chunk-RWDQO7NA.js")
     rules=once(rules,'await p.collection("users").doc(f.uid).collection("automation_rules").add(a)','let ruleRef=await p.collection("users").doc(f.uid).collection("automation_rules").add(a)')
+    rules=once(rules,',T&&T(a)',';T&&T(a)')
     rules=once(rules,'L&&await se(a)','L&&await se(a,ruleRef.id)')
     begin=rules.index("se=async t=>")
     finish=rules.index("};return(0,e.jsx)(G,",begin)+1
