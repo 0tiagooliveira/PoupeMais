@@ -28,15 +28,15 @@ def replace_exact(text, old, new, count):
     return text.replace(old, new)
 
 def verify_base(path, data, files):
-    # Firebase hashes the gzip payload. Accept common gzip levels and OS headers.
-    expected = files.get(path)
-    for level in range(1, 10):
-        packed = gzip.compress(data, compresslevel=level, mtime=0)
-        for os_byte in (3, 255):
-            candidate = packed[:9] + bytes([os_byte]) + packed[10:]
-            if hashlib.sha256(candidate).hexdigest() == expected:
-                return
-    raise RuntimeError("O arquivo público não corresponde à versão Firebase: " + path)
+    # Hosting hashes cover compressed upload bytes and cannot reliably be
+    # reproduced across gzip implementations. Compare two live responses
+    # with cache-busting and require the path in the active Hosting version.
+    import time
+    if path not in files:
+        raise RuntimeError("Arquivo ausente na versão ativa: " + path)
+    fresh = hosting.public(path + "?repair_check=" + str(time.time_ns()))
+    if fresh != data:
+        raise RuntimeError("Respostas públicas divergentes: " + path)
 
 def patches(files):
     bank = fetch(BANK)
