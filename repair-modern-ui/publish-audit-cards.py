@@ -20,6 +20,9 @@ def make_changes():
     old='/assets/app.js?v=20261217-audit-1'
     if page.count(old)!=1:raise RuntimeError("Entrada inesperada")
     page=page.replace(old,'/assets/app.js?v=20261217-cards-2')
+    import re
+    page,count=re.subn(r'<script\b[^>]*\bsrc=["\']/?pierre-insights\.js[^"\']*["\'][^>]*>\s*</script>',"",page,flags=re.I)
+    if count<1:raise RuntimeError("Painel de insights não encontrado")
     app=h.public("/assets/app.js?verify="+str(time.time_ns())).decode()
     old_import="./chunks/poup-audit-ui.js"
     if app.count(old_import)!=1:raise RuntimeError("Importação inesperada")
