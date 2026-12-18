@@ -33,7 +33,8 @@ async function request(user,body){
 async function sync(user){
  const uid=user.uid,meta=doc(db,'users',uid,'integrations','pierre');
  const old=await getDoc(meta),last=Date.parse(old.data()?.lastAutoSyncAt||'');
- if(Number.isFinite(last)&&Date.now()-last<interval)return;
+ const age=Date.now()-last;
+ if(Number.isFinite(age)&&age>=0&&age<interval)return;
  const asOf=day(),docs=new Map();let previous='',count=0,skipped=0;
  for(let i=0;i<13;i++){
   const p=await request(user,{months:12,asOf,periodIndex:i});
@@ -56,11 +57,14 @@ async function sync(user){
  if(previous!==asOf||!count||docs.size>10000)throw Error('Histórico incompleto ou acima do limite.');
  // Read before writing. Preserve user-edited transactions and existing account settings.
  const changes=[];
- for(const x of docs.values()){
+ const entries=[...docs.values()];
+ for(let i=0;i<entries.length;i+=12){
   if(auth.currentUser?.uid!==uid)throw Error('Sessão encerrada.');
-  const ref=doc(db,'users',uid,x.collection,x.id),snap=await getDoc(ref);
-  if(!snap.exists())changes.push({ref,data:x.data});
-  else if(x.collection==='accounts'&&Number.isFinite(x.data.balance))changes.push({ref,data:{balance:x.data.balance}});
+  await Promise.all(entries.slice(i,i+12).map(async x=>{
+   const ref=doc(db,'users',uid,x.collection,x.id),snap=await getDoc(ref);
+   if(!snap.exists())changes.push({ref,data:x.data});
+   else if(x.collection==='accounts'&&Number.isFinite(x.data.balance))changes.push({ref,data:{balance:x.data.balance}});
+  }));
  }
  for(let i=0;i<changes.length;i+=300){
   if(auth.currentUser?.uid!==uid)throw Error('Sessão encerrada.');
