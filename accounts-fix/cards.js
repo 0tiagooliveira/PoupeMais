@@ -28,7 +28,7 @@ const css=`
 @media(max-width:540px){.pcui{gap:15px}.pc-metrics{grid-template-columns:1fr 1fr}.pc-metric:last-child{grid-column:1/-1}.pc-head .pc-btn{width:100%}.pc-itembtn{gap:8px}.pc-iconbox{width:34px;height:34px}.pc-amount{font-size:12px}.pc-nav .pc-btn{padding:8px}.pc-panel{border-radius:17px}.pc-detail{padding-left:12px}}
 `;
 function cycle(card,offset){
- const close=Number(card.closingDay),due=Number(card.dueDay);
+ const close=Number(card.poupClosingDay??card.closingDay),due=Number(card.poupDueDay??card.dueDay);
  if(!Number.isInteger(close)||close<1||close>31||!Number.isInteger(due)||due<1||due>31)return null;
  const now=new Date(), closing=(year,month)=>new Date(year,month,Math.min(close,new Date(year,month+1,0).getDate()));
  const thisClose=closing(now.getFullYear(),now.getMonth());
@@ -43,6 +43,15 @@ export function CreditCardsPage(){
  const [transactions,setTransactions]=React.useState([]),[selected,select]=React.useState(null),[offset,setOffset]=React.useState(0);
  const [mode,setMode]=React.useState("invoice"),[modal,setModal]=React.useState(false),[editing,setEditing]=React.useState(null);
  const [linkError,setLinkError]=React.useState("");
+ const [config,setConfig]=React.useState(null),[configError,setConfigError]=React.useState("");
+ const openConfig=c=>{setConfig({id:c.id,label:c.poupLabel||c.name||"",close:c.poupClosingDay??c.closingDay??"",due:c.poupDueDay??c.dueDay??""});setConfigError("")};
+ const saveConfig=async e=>{
+  e.preventDefault();if(!currentUser||!config)return;
+  const close=Number(config.close),due=Number(config.due);
+  if(!config.label.trim()||!Number.isInteger(close)||close<1||close>31||!Number.isInteger(due)||due<1||due>31){setConfigError("Informe um nome e dias válidos de 1 a 31.");return}
+  try{await db.collection("users").doc(currentUser.uid).collection("credit_cards").doc(config.id).update({poupLabel:config.label.trim(),poupClosingDay:close,poupDueDay:due});setConfig(null)}
+  catch{setConfigError("Não foi possível salvar a identificação. Tente novamente.")}
+ };
  const [search,setSearch]=React.useState(""),[kind,setKind]=React.useState("all"),[sort,setSort]=React.useState("date"),[expanded,setExpanded]=React.useState(null);
  React.useEffect(()=>{if(!currentUser)return;return db.collection("users").doc(currentUser.uid).collection("transactions").orderBy("date","desc").onSnapshot(s=>setTransactions(s.docs.map(d=>({id:d.id,...d.data()}))),()=>setTransactions([]))},[currentUser]);
  const card=cards.find(c=>c.id===selected)||cards[0];
@@ -81,7 +90,7 @@ export function CreditCardsPage(){
   cards.length>0&&h("section",{},h("div",{className:"pc-between"},h("h2",{},"Seus cartões"),btn(mode==="invoice"?"Visão geral":"Voltar à fatura",()=>setMode(mode==="invoice"?"overview":"invoice"),"grid")),
    h("div",{className:"pc-cards"},...cards.map(c=>{const s=cardStyle(c);return h("button",{key:c.id,type:"button",className:"pc-card","aria-pressed":card?.id===c.id&&mode==="invoice",style:{background:s.gradient||"#176346"},onClick:()=>choose(c)},
     h("span",{className:"pc-between"},h("span",{className:"pc-cardmark"},s.mark||"Cartão"),icon("card",22)),
-    h("span",{},h("strong",{},s.displayName||c.name),h("br"),h("small",{},"•••• "+(c.lastFour||"----")+" · "+(c.brand||"Cartão"))))}))),
+    h("span",{},h("strong",{},c.poupLabel||s.displayName||c.name||"Cartão"),h("br"),h("small",{},"•••• "+(c.lastFour||"----")+" · "+(c.brand||"Cartão"))))}))),
   !card&&h("section",{className:"pc-panel pc-empty"},"Nenhum cartão cadastrado. Adicione um cartão para acompanhar suas faturas."),
   card&&mode==="overview"&&h("section",{className:"pc-panel pc-overview"},h("h2",{},"Faturas por mês"),h("p",{className:"pc-sub"},"Selecione um cartão e mês para abrir os lançamentos."),
    ...Array.from({length:6},(_,n)=>h("div",{key:n,className:"pc-overview"},h("strong",{},(cycle(cards[0],n)?monthLabel(cycle(cards[0],n).dueDate):"Ciclo não informado")),...cards.map(c=>{const v=invoice(c,n);return h("button",{key:c.id,className:"pc-monthrow",onClick:()=>choose(c,n)},h("span",{},c.name),h("strong",{},v.dueDate?money(v.total):"Não informado"),icon("right",16))})))),
@@ -99,10 +108,11 @@ export function CreditCardsPage(){
     limit>0&&used!==null&&Number.isFinite(used)&&h("div",{},h("div",{className:"pc-between"},h("span",{className:"pc-sub"},"Limite utilizado"),h("strong",{className:"pc-sub"},money(used)+" / "+money(limit))),
      h("div",{style:{height:7,borderRadius:10,background:"#dce9e1",overflow:"hidden",marginTop:7}},h("div",{style:{height:"100%",background:"#087b50",width:Math.min(100,Math.max(0,used/limit*100))+"%"}}))),
     inv.dueDate&&!inv.items.length&&h("p",{className:"pc-note"},"Nenhum lançamento vinculado a este ciclo. Confira o cadastro do cartão e a associação dos lançamentos."),
-    norm(card.name)==="platinum"&&h("p",{className:"pc-note"},"A Pierre informou apenas “platinum”. Confira o nome do banco e as datas em Editar cartão."),
+    norm(card.name)==="platinum"&&!card.poupLabel&&h("p",{className:"pc-note"},"O cadastro contém apenas “platinum”. Configure o nome do banco e confira as datas do ciclo."),
     !inv.dueDate&&h("p",{className:"pc-note"},"O ciclo precisa das datas reais de fechamento e vencimento."),
     offset===0&&inv.dueDate&&card.invoiceBalance!=null&&Math.abs(Number(card.invoiceBalance)-inv.total)>.01&&h("p",{className:"pc-note"},"Saldo de fatura informado pelo cartão: "+money(card.invoiceBalance)+". O total acima soma os lançamentos deste ciclo."),
-    !card.readOnly&&card.provider!=="pluggy"&&h("div",{className:"pc-card-actions"},btn("Editar cartão",()=>openModal(card),"edit"))),
+    h("div",{className:"pc-card-actions"},btn("Configurar identificação e ciclo",()=>openConfig(card),"edit"),
+      !card.readOnly&&card.provider!=="pluggy"&&btn("Editar cartão",()=>openModal(card),"edit"))),
    h("section",{className:"pc-panel"},h("div",{className:"pc-between"},h("div",{},h("h2",{},"Lançamentos da fatura"),h("p",{className:"pc-sub"},inv.start?dayLabel(inv.start)+" a "+dayLabel(new Date(inv.end.getFullYear(),inv.end.getMonth(),inv.end.getDate()-1))+" · "+inv.items.length+" itens":"Configure as datas do cartão para consultar o ciclo."))),
     h("div",{className:"pc-filter"},h("label",{className:"pc-search"},icon("search",18),h("input",{placeholder:"Buscar lançamento","aria-label":"Buscar lançamento",value:search,onChange:e=>setSearch(e.target.value)})),
      h("select",{className:"pc-select","aria-label":"Tipo de lançamento",value:kind,onChange:e=>setKind(e.target.value)},h("option",{value:"all"},"Todos os tipos"),h("option",{value:"expense"},"Compras"),h("option",{value:"credit"},"Créditos")),
@@ -119,5 +129,14 @@ export function CreditCardsPage(){
    ...unlinked.slice(0,100).map(t=>h("div",{key:t.id,className:"pc-item pc-between",style:{flexWrap:"wrap",padding:"10px 0"}},
     h("span",{},t.description||"Lançamento"),h("strong",{},money(t.amount)),
     card&&btn("Vincular a "+card.name,()=>associate(t,card.id),"plus")))),
+  config&&h("div",{role:"dialog","aria-modal":true,"aria-label":"Configurar cartão",style:{position:"fixed",inset:0,zIndex:1000,background:"#0006",display:"grid",placeItems:"center",padding:16}},
+   h("form",{onSubmit:saveConfig,style:{background:"var(--surface-solid,#fff)",color:"var(--text-primary,#183b2b)",borderRadius:20,padding:22,width:"min(400px,100%)",display:"grid",gap:12}},
+    h("h2",{},"Identificação e ciclo"),
+    h("p",{className:"pc-sub"},"Ajuste a exibição no Poup+. Os dados de origem serão preservados."),
+    h("label",{},"Nome do cartão",h("input",{className:"pc-input",required:true,value:config.label,onChange:e=>setConfig({...config,label:e.target.value})})),
+    h("label",{},"Dia de fechamento",h("input",{className:"pc-input",type:"number",min:1,max:31,required:true,value:config.close,onChange:e=>setConfig({...config,close:e.target.value})})),
+    h("label",{},"Dia de vencimento",h("input",{className:"pc-input",type:"number",min:1,max:31,required:true,value:config.due,onChange:e=>setConfig({...config,due:e.target.value})})),
+    configError&&h("p",{role:"alert"},configError),
+    h("div",{className:"pc-card-actions"},h("button",{type:"submit",className:"pc-btn pc-primary"},"Salvar"),btn("Cancelar",()=>setConfig(null))))),
   h(CardModal,{isOpen:modal,onClose:()=>setModal(false),cardToEdit:editing,onSave:async t=>{if(editing)await updateCard(editing.id,t);else await addCard(t)}}));
 }
