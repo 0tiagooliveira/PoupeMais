@@ -35,11 +35,11 @@ def run(site, publish):
     new=h.call(token,"POST",f"/sites/{site}/versions",{"config":original["config"]})["name"]
     result=h.call(token,"POST","/"+new+":populateFiles",{"files":files})
     upload=result.get("uploadUrl","")
-    if not upload.startswith("https://upload-firebasehosting.googleapis.com/") or any(x not in blobs for x in result.get("uploadRequiredHashes",[])):raise RuntimeError("Upload inesperado")
+    if (result.get("uploadRequiredHashes") and not upload.startswith("https://upload-firebasehosting.googleapis.com/")) or any(x not in blobs for x in result.get("uploadRequiredHashes",[])):raise RuntimeError("Upload inesperado")
     for digest in result.get("uploadRequiredHashes",[]):h.call(token,"POST",upload+"/"+digest,binary=blobs[digest])
     h.call(token,"PATCH","/"+new+"?update_mask=status",{"status":"FINALIZED"})
     if active()!=version:raise RuntimeError("Outra publicação ocorreu")
     h.call(token,"POST",f"/sites/{site}/releases?versionName="+urllib.parse.quote(new,safe=""))
     print("Publicado",site,new,flush=True)
 if __name__=="__main__":
-    for site in ("poupe-mais-6a07f","poupmais"):run(site,"--publish" in sys.argv)
+    for site in (("poupmais",) if "--short-only" in sys.argv else ("poupe-mais-6a07f","poupmais")):run(site,"--publish" in sys.argv)
