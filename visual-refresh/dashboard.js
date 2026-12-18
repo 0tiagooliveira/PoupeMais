@@ -25,7 +25,7 @@ function aggregate(rows,month){
   const amount=Math.abs(Number(t.amount)||0),desc=norm(t.description),cat=norm(t.category);
   if(!Number.isFinite(amount))continue;
   if(t.status==="pending")pending+=amount;
-  if(t.sourceType==="technical"||/^(aplicacao rdb|resgate rdb|pagamento de fatura|pagamento de cartao)/.test(desc)||cat==="transferencias"||/^transferencia/.test(desc))continue;
+  if(t.sourceType==="technical"||/^(aplicacao rdb|resgate rdb|pagamento de fatura|pagamento de cartao)/.test(desc)||t.isInternalTransfer===true||t.transferType==="internal")continue;
   if(t.type==="income")income+=amount;
   if(t.type==="expense"){expense+=amount;const name=t.category||"Sem categoria";categories.set(name,(categories.get(name)||0)+amount)}
  }
@@ -61,8 +61,8 @@ export function Dashboard(){
      h("div",{},h("p",{},"Saldo registrado hoje"),h("strong",{},brl.length?money(balance):"—")),
      h("a",{href:"#/connected-banks"},"Ver contas ",icon("arrow"))),
     h("div",{className:"pd-metrics"},
-     metric("Entradas",money(totals.income),"income","No mês selecionado"),
-     metric("Saídas",money(totals.expense),"expense","No mês selecionado"),
+     metric("Entradas",money(totals.income),"income","Registros do mês"),
+     metric("Saídas",money(totals.expense),"expense","Registros do mês"),
      metric("Resultado",money(totals.income-totals.expense),"chart","Entradas menos saídas"))),
    h("div",{className:"pd-panels"},
     h("section",{className:"pd-panel pd-trend"},
@@ -71,7 +71,7 @@ export function Dashboard(){
      h("div",{className:"pd-chart",role:"img","aria-label":history.map(x=>label(x.d)+", entradas "+money(x.income)+", saídas "+money(x.expense)).join("; ")},
       ...history.map(x=>h("div",{key:key(x.d),className:"pd-column "+(key(x.d)===key(month)?"selected":"")},
        h("div",{className:"pd-bars"},h("i",{className:"pd-in",style:{height:Math.max(1,x.income/max*100)+"%"}}),h("i",{className:"pd-out",style:{height:Math.max(1,x.expense/max*100)+"%"}})),h("span",{},short(x.d))))),
-     h("p",{className:"pd-foot"},"Transferências e pagamentos de fatura são excluídos desta estimativa.")),
+     h("p",{className:"pd-foot"},"Aplicações, resgates e pagamentos de fatura são excluídos. Confira transferências entre contas para interpretar o resultado.")),
     h("section",{className:"pd-panel pd-cats"},h("div",{className:"pd-panel-head"},h("div",{},h("p",{className:"pd-eyebrow"},"DISTRIBUIÇÃO"),h("h2",{},"Maiores gastos"))),
      totals.categories.length? h("div",{className:"pd-catlist"},...totals.categories.slice(0,4).map(([name,value],i)=>h("div",{key:name,className:"pd-cat"},
       h("div",{},h("span",{},name),h("strong",{},money(value))),h("div",{className:"pd-track"},h("i",{style:{width:(value/Math.max(1,totals.expense)*100)+"%",background:["#087f63","#32a387","#70bca3","#9acbb6"][i]}}))))):
