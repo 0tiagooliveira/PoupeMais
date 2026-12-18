@@ -18,7 +18,9 @@ def run(site, publish):
     def active():return h.call(token,"GET",f"/sites/{site}/releases?pageSize=1")["releases"][0]["version"]["name"]
     version=active(); original=h.call(token,"GET","/"+version);files=h.list_files(token,version)
     app=h.public("/assets/app.js");wrapper=h.public("/assets/chunks/LoginPage-DTCVHVE3.js");chunk=h.public("/assets/chunks/chunk-BXS7IJFQ.js")
-    for path,data in [("/assets/app.js",app),("/assets/chunks/LoginPage-DTCVHVE3.js",wrapper),("/assets/chunks/chunk-BXS7IJFQ.js",chunk)]:verify(path,data,files)
+    verify("/assets/app.js",app,files)
+    for data,expected in [(wrapper,"13a657ecf88d163cabd126bf5d5213a21c530e9434af12d46f5dfc6d62c6c9c2"),(chunk,"7968ecbbbd5d42547a164fb480ce10d46fccac841a45b5675c4df770597efeb9")]:
+        if hashlib.sha256(data).hexdigest()!=expected:raise RuntimeError("Conteúdo do login divergente")
     chunk=once(chunk.decode(),'(0,e.jsxs)("span",{className:"inline-flex items-center gap-2 rounded-full bg-emerald-500/10 px-3 py-2 text-[10px] font-bold uppercase tracking-[.18em] text-primary",children:[(0,e.jsx)(F,{size:14}),"Seu dinheiro, mais claro"]}),',"")
     wrapper=once(wrapper.decode(),"./chunk-BXS7IJFQ.js","./login-layout-no-tag-v1.js")
     app=once(app.decode(),"./chunks/LoginPage-DTCVHVE3.js","./chunks/LoginPage-no-tag-v1.js")
