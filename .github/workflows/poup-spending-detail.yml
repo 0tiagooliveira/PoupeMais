@@ -1,0 +1,37 @@
+name: Detalhamento de gastos Poup+
+on:
+  push:
+    branches:
+      - feature/pierre-financial-sync-20261025
+    paths:
+      - '.github/workflows/poup-spending-detail.yml'
+permissions:
+  contents: read
+concurrency:
+  group: poup-hosting-detail
+  cancel-in-progress: false
+jobs:
+  publish:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - name: Verificar credencial Firebase
+        env:
+          FIREBASE_CREDENTIALS: ${{ secrets.FIREBASE_SERVICE_ACCOUNT_POUPE_MAIS_6A07F || secrets.FIREBASE_SERVICE_ACCOUNT }}
+        run: |
+          if [ -z "$FIREBASE_CREDENTIALS" ]; then
+            echo "Credencial Firebase Hosting não configurada."
+            exit 1
+          fi
+      - uses: google-github-actions/auth@v2
+        with:
+          credentials_json: ${{ secrets.FIREBASE_SERVICE_ACCOUNT_POUPE_MAIS_6A07F || secrets.FIREBASE_SERVICE_ACCOUNT }}
+          project_id: poupe-mais-6a07f
+      - uses: google-github-actions/setup-gcloud@v2
+      - name: Validar módulo
+        run: |
+          node --input-type=module --check < spending-detail/detail.js
+          python3 spending-detail/publish.py
+      - name: Publicar no Firebase Hosting
+        run: python3 spending-detail/publish.py --publish
