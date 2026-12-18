@@ -21,11 +21,11 @@ export function OpenFinancePage(){
   },()=>setState(old=>({...old,loading:false,error:"Não foi possível carregar "+(key==="accounts"?"as contas":"os cartões")+". Confira sua conexão e tente novamente."})));
   const a=listen("accounts","accounts"),c=listen("credit_cards","cards");return()=>{a();c()};
  },[currentUser?.uid]);
- const banks=state.accounts.filter(a=>!["wallet","cash","carteira"].includes(String(a.type||"").toLowerCase()));
+ const banks=state.accounts.filter(a=>!["wallet","cash","carteira"].includes(String(a.type||"").toLowerCase())&&!/^carteira$/i.test(String(a.name||"").trim()));
  const wallets=state.accounts.filter(a=>!banks.includes(a));
  const known=state.accounts.every(a=>a.currency==null||a.currency==="BRL");
  const total=state.accounts.reduce((s,a)=>s+(Number(a.balance)||0),0);
- const tile=a=>h("article",{key:a.id,className:"tile"},h("span",{className:"tag"},a.type==="BANK"?"Conta bancária":a.type||"Conta"),h("strong",{},a.name||"Conta sem nome"),h("span",{className:"muted"},"Saldo registrado"),h("strong",{className:"amount"},money(a.balance)),link("#/transactions","Ver movimentações"));
+ const tile=a=>h("article",{key:a.id,className:"tile"},h("span",{className:"tag"},wallets.includes(a)?"Carteira":a.type==="BANK"?"Conta bancária":a.type||"Conta"),h("strong",{},a.name||"Conta sem nome"),h("span",{className:"muted"},"Saldo registrado"),h("strong",{className:"amount"},money(a.balance)),link("#/transactions","Ver movimentações"));
  return h("div",{className:"pbanks"},h("style",{},css),
   h("header",{},h("h1",{},"Contas e bancos"),h("p",{className:"muted"},"Saldos e contas registrados no Poup+.")),
   state.error&&h("p",{role:"alert",className:"warning"},state.error),
@@ -33,6 +33,6 @@ export function OpenFinancePage(){
    h("section",{className:"panel"},h("div",{className:"summary"},h("div",{},h("p",{className:"muted"},"Saldo total registrado"),h("strong",{className:"amount"},known?money(total):"Moedas distintas")),h("span",{className:"tag"},state.accounts.length+" contas")),
     h("h2",{},"Contas bancárias"),banks.length?h("div",{className:"grid"},...banks.map(tile)):h("p",{className:"muted"},"Nenhuma conta bancária registrada."),
     wallets.length>0&&h(React.Fragment,{},h("h2",{},"Carteiras"),h("div",{className:"grid"},...wallets.map(tile)))),
-   h("section",{className:"panel"},h("h2",{},"Cartões de crédito"),state.cards.length?h("div",{className:"grid"},...state.cards.map(c=>h("article",{key:c.id,className:"tile"},h("span",{className:"tag"},"Cartão"),h("strong",{},c.name||"Cartão sem nome"),h("p",{className:"muted"},"Limite · "+(Number(c.limit)>0?money(c.limit):"Não informado")),h("p",{className:"muted"},"Fechamento · "+(c.closingDay||"Não informado")+"  ·  Vencimento · "+(c.dueDay||"Não informado")),link("#/credit-cards","Ver faturas")))):h("p",{className:"muted"},"Nenhum cartão registrado."))),
+   h("section",{className:"panel"},h("h2",{},"Cartões de crédito"),state.cards.length?h("div",{className:"grid"},...state.cards.map(c=>h("article",{key:c.id,className:"tile"},h("span",{className:"tag"},"Cartão"),h("strong",{},c.poupLabel||c.name||"Cartão sem nome"),h("p",{className:"muted"},"Limite · "+(Number(c.limit)>0?money(c.limit):"Não informado")),h("p",{className:"muted"},"Fechamento · "+(c.poupClosingDay??c.closingDay??"Não informado")+"  ·  Vencimento · "+(c.poupDueDay??c.dueDay??"Não informado")),link("#/credit-cards","Ver faturas")))):h("p",{className:"muted"},"Nenhum cartão registrado."))),
   h("section",{className:"panel"},h("h2",{},"Sincronização Pierre"),h("p",{className:"muted"},"Consulte a prévia e associe contas antes de importar. Os saldos acima refletem a última importação gravada."),h("div",{className:"links"},link("https://central-financeira-poup-tiago.whiteterrapin32.chatgpt.site/pierre","Abrir integração Pierre",true,true),link("#/transactions","Ver extrato"))));
 }
